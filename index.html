@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Fortaleza Sombria</title>
+  <style>
+    :root { --gold:#ffc857; --ink:#121326; --panel:#17192e; --cyan:#63d9d1; --red:#ff5c77; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; overflow:hidden; background:#090a14; color:#f7f3de; font-family:Inter,system-ui,sans-serif; }
+    #app { height:100vh; display:grid; grid-template-columns:minmax(0,1fr) 250px; }
+    #world { position:relative; min-width:0; background:linear-gradient(180deg,#bfe2da 0 55%,#668164 55%); overflow:hidden; }
+    canvas { width:100%; height:100%; display:block; touch-action:none; }
+    #hud { position:absolute; inset:18px 18px auto 18px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; }
+    .statbox { display:flex; gap:8px; }
+    .stat { background:rgba(18,19,38,.92); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:9px 12px; box-shadow:0 5px 20px rgba(0,0,0,.18); font-weight:800; }
+    .stat small { display:block; color:#aeb2ce; font-size:10px; letter-spacing:.12em; }
+    #sidebar { background:var(--panel); border-left:1px solid #292c4a; padding:16px; display:flex; flex-direction:column; gap:12px; z-index:3; }
+    h1 { margin:2px 0 4px; font-family:Georgia,serif; color:var(--gold); font-size:22px; }
+    .sub { color:#949aba; font-size:12px; }
+    #waveInfo { border-radius:12px; background:#20233e; padding:11px; }
+    #waveInfo b { display:block; color:var(--gold); margin-bottom:4px; }
+    #towerList { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .towerCard { border:1px solid #323653; background:#20233e; color:white; border-radius:12px; padding:10px 6px 8px; cursor:pointer; text-align:center; transition:.15s; }
+    .towerCard:hover,.towerCard.selected { border-color:var(--gold); transform:translateY(-1px); }
+    .towerIcon { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; margin:0 auto 5px; font-size:20px; }
+    .towerCard small { display:block; color:#aaaed0; margin-top:3px; }
+    #controls { margin-top:auto; display:grid; gap:8px; }
+    button { border:0; border-radius:10px; padding:12px; font-weight:900; cursor:pointer; }
+    #startBtn { background:var(--gold); color:#252318; }
+    #speedBtn { background:#292c4a; color:white; }
+    #message { position:absolute; left:50%; bottom:24px; transform:translateX(-50%); background:rgba(18,19,38,.94); border-radius:30px; padding:10px 18px; opacity:0; transition:.25s; white-space:nowrap; }
+    #message.show { opacity:1; }
+    #overlay { position:absolute; inset:0; background:rgba(9,10,20,.78); backdrop-filter:blur(5px); display:grid; place-items:center; z-index:5; }
+    #overlay.hidden { display:none; }
+    .modal { width:min(420px,calc(100% - 32px)); background:#17192e; border:1px solid #353957; border-radius:18px; padding:24px; text-align:center; box-shadow:0 25px 80px #0008; }
+    .modal h2 { margin:0 0 8px; color:var(--gold); font-family:Georgia,serif; font-size:34px; }
+    .modal p { color:#bbbfd5; }
+    .modal button { margin-top:12px; width:100%; background:var(--gold); color:#1b1b20; }
+    @media (max-width:720px) { #app { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) 180px; } #sidebar { border-left:0; border-top:1px solid #292c4a; padding:8px 10px; } #sidebar h1,.sub { display:none; } #towerList { grid-template-columns:repeat(4,1fr); } .towerCard { padding:5px 2px; } .towerIcon { width:30px;height:30px;font-size:16px;margin-bottom:2px } #waveInfo { position:absolute; top:8px; left:50%; transform:translateX(-50%); width:auto; padding:7px 10px; text-align:center; } #controls { grid-template-columns:1fr 1fr; margin-top:5px } #hud { inset:8px 8px auto 8px } .statbox { gap:4px } .stat { padding:7px 8px;font-size:13px } #overlay { position:fixed } }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <main id="world">
+      <canvas id="game"></canvas>
+      <div id="hud">
+        <div class="statbox">
+          <div class="stat"><small>VIDA</small><span id="life">20</span></div>
+          <div class="stat"><small>OURO</small><span id="gold">180</span></div>
+        </div>
+        <div class="stat"><small>NÍVEL</small><span id="level">1 / 30</span></div>
+      </div>
+      <div id="message"></div>
+      <div id="overlay"><div class="modal"><h2 id="modalTitle">Fortaleza Sombria</h2><p id="modalText">Defenda o núcleo contra 30 níveis de invasores.</p><button id="modalBtn">INICIAR DEFESA</button></div></div>
+    </main>
+    <aside id="sidebar">
+      <h1>Fortaleza Sombria</h1><div class="sub">Escolha uma torre e clique no mapa</div>
+      <div id="waveInfo"><b id="waveTitle">NÍVEL 1</b><span id="waveText">10 inimigos</span></div>
+      <div id="towerList">
+        <div class="towerCard" data-type="arrow"><div class="towerIcon" style="background:#55b8bd">🏹</div><b>Flecha</b><small>50 ouro</small></div>
+        <div class="towerCard" data-type="fire"><div class="towerIcon" style="background:#e56c50">🔥</div><b>Fogo</b><small>75 ouro</small></div>
+        <div class="towerCard" data-type="ice"><div class="towerIcon" style="background:#718fd1">❄️</div><b>Gelo</b><small>90 ouro</small></div>
+        <div class="towerCard" data-type="bomb"><div class="towerIcon" style="background:#9b79b7">💣</div><b>Bomba</b><small>120 ouro</small></div>
+      </div>
+      <div id="controls"><button id="startBtn">INICIAR ONDA</button><button id="speedBtn">1×</button></div>
+    </aside>
+  </div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,dpr;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=canvas.clientWidth;H=canvas.clientHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const $=s=>document.querySelector(s);
+const towerTypes={arrow:{cost:50,color:'#55b8bd',range:105,damage:10,rate:28,slow:0},fire:{cost:75,color:'#e56c50',range:82,damage:14,rate:38,slow:0},ice:{cost:90,color:'#718fd1',range:92,damage:7,rate:45,slow:.45},bomb:{cost:120,color:'#9b79b7',range:105,damage:24,rate:85,slow:0}};
+let selected=null,level=1,life=20,gold=180,wave=false,spawnTimer=0,enemies=[],towers=[],shots=[],speed=1,tick=0;
+function path(){const w=W,h=H;return [{x:-30,y:h*.34},{x:w*.18,y:h*.34},{x:w*.18,y:h*.68},{x:w*.42,y:h*.68},{x:w*.42,y:h*.25},{x:w*.68,y:h*.25},{x:w*.68,y:h*.62},{x:w*.88,y:h*.62},{x:w*.88,y:h*.78},{x:w+30,y:h*.78}]}
+function routeLength(){let p=path(),s=0;for(let i=1;i<p.length;i++)s+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);return s}
+function getPos(e){const p=path();let d=e.d;for(let i=1;i<p.length;i++){const len=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);if(d<=len){const t=d/len;return{x:p[i-1].x+(p[i].x-p[i-1].x)*t,y:p[i-1].y+(p[i].y-p[i-1].y)*t}}d-=len}return p[p.length-1]}
+function updateHud(){ $('#life').textContent=life;$('#gold').textContent=gold;$('#level').textContent=level+' / 30';$('#waveTitle').textContent='NÍVEL '+level;$('#waveText').textContent=wave?enemies.length+' inimigos':'Preparar defesa'}
+function toast(t){const m=$('#message');m.textContent=t;m.classList.add('show');clearTimeout(m.timer);m.timer=setTimeout(()=>m.classList.remove('show'),1400)}
+class Enemy{constructor(){const elite=level>=15&&Math.random()<.12+level*.004,boss=level%5===0&&Math.random()<.18;this.baseHp=(42+level*9)*(boss?4:elite?2:1);this.hp=this.baseHp;this.maxHp=this.baseHp;this.speed=(1.15+level*.035)*(boss?.58:elite?.75:1);this.reward=8+Math.ceil(level*.7)*(boss?5:1);this.kind=boss?'boss':elite?'elite':'normal';this.d=0;this.slow=1}}
+let spawnRemaining=0;
+function startWave(){if(wave)return;wave=true;spawnRemaining=8+level*2;spawnTimer=0;toast('A horda está chegando');updateHud();}
+function endWave(){wave=false;gold+=35+level*3;if(level>=30){showModal('Vitória épica','Você protegeu a fortaleza por todos os 30 níveis!','JOGAR NOVAMENTE',()=>location.reload());}else{level++;gold+=30;updateHud();toast('Nível concluído! Bônus recebido');}}
+function showModal(title,text,btn,fn){$('#modalTitle').textContent=title;$('#modalText').textContent=text;$('#modalBtn').textContent=btn;$('#overlay').classList.remove('hidden');$('#modalBtn').onclick=fn}
+$('#startBtn').onclick=startWave;
+$('#speedBtn').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('#speedBtn').textContent=speed+'×'};
+document.querySelectorAll('.towerCard').forEach(c=>c.onclick=()=>{document.querySelectorAll('.towerCard').forEach(x=>x.classList.remove('selected'));selected=selected===c.dataset.type?null:c.dataset.type;if(selected)c.classList.add('selected')});
+canvas.addEventListener('pointerdown',e=>{if(!selected)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;const near=path().some((p,i,arr)=>i&&pointSegmentDistance(x,y,p,arr[i-1])<45);if(near){toast('Não construa sobre o caminho');return}if(towers.some(t=>Math.hypot(t.x-x,t.y-y)<38)){toast('Espaço ocupado');return}const ty=towerTypes[selected];if(gold<ty.cost){toast('Ouro insuficiente');return}gold-=ty.cost;towers.push({x,y,type:selected,level:1,cool:0});updateHud()});
+function pointSegmentDistance(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,n=dx*dx+dy*dy,t=n?Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/n)):0;return Math.hypot(x-(a.x+t*dx),y-(a.y+t*dy))}
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('dblclick',e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;const t=towers.find(t=>Math.hypot(t.x-x,t.y-y)<32);if(!t)return;const cost=35+t.level*25;if(gold>=cost){gold-=cost;t.level++;t.level=Math.min(t.level,4);updateHud();toast('Torre aprimorada')}else toast('Ouro insuficiente')});
+function update(){tick++;for(let s=0;s<speed;s++)step()}
+function step(){if(wave){spawnTimer--;if(spawnRemaining>0&&spawnTimer<=0){enemies.push(new Enemy());spawnRemaining--;spawnTimer=Math.max(14,42-level)}}
+for(const e of enemies){e.d+=e.speed*e.slow;e.slow+=(1-e.slow)*.04;if(e.d>routeLength()){e.dead=true;life-=e.kind==='boss'?5:e.kind==='elite'?2:1}}
+for(const t of towers){t.cool--;if(t.cool<=0){const ty=towerTypes[t.type];let target=null,far=-1;for(const e of enemies){if(e.dead)continue;const p=getPos(e),d=Math.hypot(t.x-p.x,t.y-p.y);if(d<ty.range*(1+.12*(t.level-1))&&e.d>far){target=e;far=e.d}}if(target){const p=getPos(target);const dmg=ty.damage*(1+.35*(t.level-1));shots.push({x:t.x,y:t.y,tx:p.x,ty:p.y,type:t.type,damage:dmg,slow:ty.slow,color:ty.color,life:10});if(t.type==='bomb')for(const e of enemies){const q=getPos(e);if(Math.hypot(p.x-q.x,p.y-q.y)<55)e.hp-=dmg}else target.hp-=dmg;if(ty.slow)target.slow=.55;t.cool=ty.rate*(1-.08*(t.level-1))}}}
+for(const sh of shots){sh.life--;const dx=sh.tx-sh.x,dy=sh.ty-sh.y;sh.x+=dx*.45;sh.y+=dy*.45}
+for(const e of enemies){if(!e.dead&&e.hp<=0){e.dead=true;gold+=e.reward}}
+enemies=enemies.filter(e=>!e.dead);shots=shots.filter(s=>s.life>0);if(life<=0){life=0;wave=false;updateHud();showModal('Fortaleza caída','Suas defesas foram derrotadas. Reorganize-se e tente novamente.','TENTAR NOVAMENTE',()=>location.reload());}
+if(wave&&spawnRemaining===0&&enemies.length===0)endWave();updateHud()}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#7da373';ctx.fillRect(0,H*.55,W,H*.45);ctx.fillStyle='#a8b66b';ctx.fillRect(0,0,W,H*.55);
+// decorative forest
+for(let i=0;i<40;i++){const x=(i*83%W),y=(i*47%Math.max(100,H*.5));ctx.fillStyle=i%3?'#5d8a61':'#49775d';ctx.beginPath();ctx.arc(x,y,13+(i%4)*3,0,7);ctx.fill()}
+const p=path();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#9a8064';ctx.lineWidth=Math.max(34,Math.min(W,H)*.075);ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);p.slice(1).forEach(q=>ctx.lineTo(q.x,q.y));ctx.stroke();ctx.strokeStyle='#c2aa7c';ctx.lineWidth=Math.max(24,Math.min(W,H)*.055);ctx.stroke();
+// objective
+const core=p[p.length-1];ctx.fillStyle='#20233e';ctx.fillRect(core.x-38,core.y-44,76,88);ctx.fillStyle='#ffc857';ctx.beginPath();ctx.arc(core.x,core.y-7,18,0,7);ctx.fill();ctx.fillStyle='#fff2a8';ctx.beginPath();ctx.arc(core.x,core.y-11,7,0,7);ctx.fill();
+for(const t of towers){ctx.fillStyle='#303352';ctx.beginPath();ctx.arc(t.x,t.y,20,0,7);ctx.fill();ctx.fillStyle=towerTypes[t.type].color;ctx.beginPath();ctx.arc(t.x,t.y,13,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(t.level,t.x,t.y+4)}
+for(const sh of shots){ctx.strokeStyle=sh.color;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(sh.x,sh.y);ctx.lineTo(sh.tx,sh.ty);ctx.stroke();ctx.fillStyle=sh.color;ctx.beginPath();ctx.arc(sh.tx,sh.ty,5,0,7);ctx.fill()}
+for(const e of enemies){const q=getPos(e);const r=e.kind==='boss'?18:e.kind==='elite'?14:11;ctx.fillStyle=e.kind==='boss'?'#33234f':e.kind==='elite'?'#8d4e67':'#cf5b67';ctx.beginPath();ctx.arc(q.x,q.y,r,0,7);ctx.fill();ctx.strokeStyle='#f1d6b0';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#111';ctx.fillRect(q.x-r,q.y-r-7,r*2,4);ctx.fillStyle='#64d4a1';ctx.fillRect(q.x-r,q.y-r-7,r*2*(e.hp/e.maxHp),4)}
+}
+function loop(){update();draw();requestAnimationFrame(loop)}loop();updateHud();
+showModal('Fortaleza Sombria','Defenda o núcleo contra 30 níveis de invasores. Construa torres, aprimore-as e sobreviva.','INICIAR DEFESA',()=>{$('#overlay').classList.add('hidden')});
+</script>
+</body>
+</html>
